@@ -5,7 +5,6 @@ import { SalesInvoice, Customer } from '@shopstock/shared/types';
 import { formatCurrency, formatDate } from '@shopstock/shared/utils';
 import {
   Plus,
-  Search,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -15,6 +14,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { FilterBar, FilterGroup, SearchInput, SelectFilter, DateRangeFilter } from '../components/ui/filter-group';
 
 interface SalesResponse {
   invoices: SalesInvoice[];
@@ -148,61 +148,53 @@ export function Sales() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search invoice #, customer..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-          <div>
-            <select
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="">All Customers</option>
-              {customers.map(c => (
-                <option key={c.id} value={c.id}>{c.businessName}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="Start Date"
-            />
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-              placeholder="End Date"
-            />
-          </div>
-          <div>
-            <select
-              value={paymentStatus}
-              onChange={(e) => setPaymentStatus(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="">All Status</option>
-              <option value="UNPAID">Unpaid</option>
-              <option value="PARTIALLY_PAID">Partially Paid</option>
-              <option value="PAID">Paid</option>
-              <option value="REFUNDED">Refunded</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      <FilterBar
+        hasActiveFilters={!!(search || customerId || startDate || endDate || paymentStatus)}
+        onClearAll={() => {
+          setSearch('');
+          setCustomerId('');
+          setStartDate('');
+          setEndDate('');
+          setPaymentStatus('');
+        }}
+      >
+        <FilterGroup label="Search">
+          <SearchInput
+            placeholder="Search invoice #, customer..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch('')}
+          />
+        </FilterGroup>
+        <FilterGroup label="Customer">
+          <SelectFilter
+            value={customerId}
+            onChange={(e) => setCustomerId(e.target.value)}
+            placeholder="All Customers"
+            options={customers.map(c => ({ value: c.id, label: c.businessName }))}
+          />
+        </FilterGroup>
+        <DateRangeFilter
+          startDate={startDate}
+          endDate={endDate}
+          onStartChange={setStartDate}
+          onEndChange={setEndDate}
+          onClear={() => { setStartDate(''); setEndDate(''); }}
+        />
+        <FilterGroup label="Payment Status">
+          <SelectFilter
+            value={paymentStatus}
+            onChange={(e) => setPaymentStatus(e.target.value)}
+            placeholder="All Status"
+            options={[
+              { value: 'UNPAID', label: 'Unpaid' },
+              { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
+              { value: 'PAID', label: 'Paid' },
+              { value: 'REFUNDED', label: 'Refunded' },
+            ]}
+          />
+        </FilterGroup>
+      </FilterBar>
 
       {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">

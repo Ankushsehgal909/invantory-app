@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Plus, Download, Upload, Edit, Trash2, Archive } from 'lucide-react';
+import { Plus, Download, Upload, Edit, Trash2, Archive } from 'lucide-react';
 import { apiHelpers } from '../services/api';
 import { Product, ProductStatus } from '@shopstock/shared/types';
 import toast from 'react-hot-toast';
 import { formatCurrency } from '@shopstock/shared/utils';
 import { ProductForm } from '../components/ProductForm';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { FilterBar, FilterGroup, SearchInput, SelectFilter } from '../components/ui/filter-group';
 
 export function Products() {
   const queryClient = useQueryClient();
@@ -158,30 +159,28 @@ export function Products() {
       </div>
 
       {/* Search & Filters */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search products, SKU, barcode..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
-          <select
+      <FilterBar hasActiveFilters={!!(search || status)}>
+        <FilterGroup label="Search">
+          <SearchInput
+            placeholder="Search products, SKU, barcode..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            onClear={() => { setSearch(''); setPage(1); }}
+          />
+        </FilterGroup>
+        <FilterGroup label="Status">
+          <SelectFilter
             value={status}
             onChange={(e) => { setStatus(e.target.value as any); setPage(1); }}
-            className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 min-w-[180px]"
-          >
-            <option value="">All Status</option>
-            <option value={ProductStatus.ACTIVE}>Active</option>
-            <option value={ProductStatus.ARCHIVED}>Archived</option>
-            <option value={ProductStatus.DELETED}>Deleted</option>
-          </select>
-        </div>
-      </div>
+            placeholder="All Status"
+            options={[
+              { value: ProductStatus.ACTIVE, label: 'Active' },
+              { value: ProductStatus.ARCHIVED, label: 'Archived' },
+              { value: ProductStatus.DELETED, label: 'Deleted' },
+            ]}
+          />
+        </FilterGroup>
+      </FilterBar>
 
       {/* Products Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">

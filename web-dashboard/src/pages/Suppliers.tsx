@@ -5,7 +5,6 @@ import { Supplier } from '@shopstock/shared/types';
 import { formatCurrency } from '@shopstock/shared/utils';
 import {
   Plus,
-  Search,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -15,6 +14,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { FilterBar, FilterGroup, SearchInput, SelectFilter } from '../components/ui/filter-group';
 
 interface SuppliersResponse {
   suppliers: Supplier[];
@@ -111,31 +111,33 @@ export function Suppliers() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search name, phone, email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-          <div>
-            <select
-              value={isActive}
-              onChange={(e) => setIsActive(e.target.value as 'true' | 'false' | '')}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="">All Status</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      <FilterBar
+        hasActiveFilters={!!(search || isActive)}
+        onClearAll={() => {
+          setSearch('');
+          setIsActive('');
+        }}
+      >
+        <FilterGroup label="Search">
+          <SearchInput
+            placeholder="Search name, phone, email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch('')}
+          />
+        </FilterGroup>
+        <FilterGroup label="Status">
+          <SelectFilter
+            value={isActive}
+            onChange={(e) => setIsActive(e.target.value as 'true' | 'false' | '')}
+            placeholder="All Status"
+            options={[
+              { value: 'true', label: 'Active' },
+              { value: 'false', label: 'Inactive' },
+            ]}
+          />
+        </FilterGroup>
+      </FilterBar>
 
       {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">

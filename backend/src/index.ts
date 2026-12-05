@@ -71,12 +71,40 @@ export async function disconnectMongo(): Promise<void> {
   }
 }
 
+let dbConnectPromise: Promise<void> | null = null;
+
+export async function ensureDbConnected(): Promise<void> {
+  if (!dbConnectPromise) {
+    dbConnectPromise = (async () => {
+      validateConfig();
+      await prisma.$connect();
+      await connectMongo();
+    })().catch((error) => {
+      dbConnectPromise = null;
+      throw error;
+    });
+  }
+  return dbConnectPromise;
+}
+
 // ============================================
 // Create Express App
 // ============================================
 
 const app = express();
 const httpServer = createServer(app);
+
+// Ensure database connections are initialized on Vercel serverless cold starts
+if (process.env.VERCEL) {
+  app.use(async (_req, _res, next) => {
+    try {
+      await ensureDbConnected();
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+}
 
 // ============================================
 // Trust Proxy (for rate limiting behind proxy)
@@ -234,7 +262,7 @@ app.use(errorHandler);
 
 let io: ReturnType<typeof setupWebSocket> | null = null;
 
-if (config.websocket.enabled) {
+if (config.websocket.enabled && !process.env.VERCEL) {
   io = setupWebSocket(httpServer, prisma);
   logger.info('WebSocket server initialized');
 }
@@ -243,7 +271,7 @@ if (config.websocket.enabled) {
 // Cron Jobs Setup
 // ============================================
 
-if (config.app.env !== 'test') {
+if (config.app.env !== 'test' && !process.env.VERCEL) {
   setupCronJobs(prisma, io);
   logger.info('Cron jobs initialized');
 }
@@ -327,9 +355,10 @@ const startServer = async () => {
   }
 };
 
-// Start if not in test mode
-if (config.app.env !== 'test') {
+// Start if not in test mode or Vercel serverless
+if (config.app.env !== 'test' && !process.env.VERCEL) {
   startServer();
 }
 
 export { app, httpServer, io };
+export default app;

@@ -16,12 +16,8 @@
     "lint": "eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,json,css,md}\"",
-<<<<<<< HEAD
     "pod-install": "cd ios && pod install",
     "postinstall": "node -e \"if (process.platform === 'darwin') { try { require('child_process').execSync('cd ios && pod install', { stdio: 'inherit' }); } catch (e) { console.warn(e.message); } }\" && node -e \"const f='../node_modules/react-native-gesture-handler/android/build.gradle'; const fs=require('fs'); if(fs.existsSync(f)){ let c=fs.readFileSync(f,'utf8'); if(c.includes('directories.add')){ fs.writeFileSync(f, c.replace(/directories\\.add/g, 'srcDirs += ')); } }\""
-=======
-    "pod-install": "cd ios && bundle exec pod install"
->>>>>>> 9f5a3f15af6ffa0c4dc4ebdfd119263ba4f600fb
   },
   "dependencies": {
     "@react-native/new-app-screen": "0.88.1",

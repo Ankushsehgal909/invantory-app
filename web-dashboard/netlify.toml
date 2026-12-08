@@ -1,6 +1,6 @@
 [build]
   base = "web-dashboard"
-  command = "rm -rf node_modules && npm install --include=optional --legacy-peer-deps && npm --prefix ../shared run build && npm run build"
+  command = "rm -rf node_modules && npm install --include=optional --legacy-peer-deps && npm install @rollup/rollup-linux-x64-gnu --save-optional --legacy-peer-deps && npm --prefix ../shared run build && npm run build"
   publish = "dist"
 
 [build.environment]

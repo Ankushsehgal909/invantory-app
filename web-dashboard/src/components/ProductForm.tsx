@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, Plus } from 'lucide-react';
 import { api } from '../services/api';
 import { Product, UnitOfMeasure, ExpiryMode, ProductStatus } from '@shopstock/shared/types';
 import toast from 'react-hot-toast';
@@ -15,6 +15,9 @@ interface ProductFormProps {
 export function ProductForm({ product, onClose, onSubmit, isLoading }: ProductFormProps) {
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   const {
     register,
@@ -87,6 +90,26 @@ export function ProductForm({ product, onClose, onSubmit, isLoading }: ProductFo
       .then(res => setCategories(res.data.data.categories))
       .catch(() => toast.error('Failed to load categories'));
   }, []);
+
+  const handleCreateCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast.error('Category name is required');
+      return;
+    }
+    setCreatingCategory(true);
+    try {
+      const res = await api.post('/categories', { name: newCategoryName.trim() });
+      const newCategory = res.data.data.category;
+      setCategories(prev => [...prev, { id: newCategory.id, name: newCategory.name }]);
+      setNewCategoryName('');
+      setShowCategoryModal(false);
+      toast.success('Category created successfully');
+    } catch (error: any) {
+      toast.error(error.response?.data?.error?.message || 'Failed to create category');
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
 
   const onSubmitForm = async (data: any) => {
     setIsSubmitting(true);
@@ -161,16 +184,27 @@ export function ProductForm({ product, onClose, onSubmit, isLoading }: ProductFo
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                  <select
-                    {...register('categoryId')}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    disabled={isSubmitting || isLoading}
-                  >
-                    <option value="">Select category</option>
-                    {categories.map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                  </select>
+                  <div className="flex gap-2">
+                    <select
+                      {...register('categoryId')}
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      disabled={isSubmitting || isLoading}
+                    >
+                      <option value="">Select category</option>
+                      {categories.map(cat => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setShowCategoryModal(true)}
+                      className="px-3 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-primary-600 transition-colors flex items-center gap-1"
+                      disabled={isSubmitting || isLoading}
+                      title="Create new category"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Brand</label>
@@ -333,5 +367,62 @@ export function ProductForm({ product, onClose, onSubmit, isLoading }: ProductFo
         </div>
       </div>
     </div>
+
+    {/* Create Category Modal */}
+    {showCategoryModal && (
+      <div className="fixed inset-0 z-50 overflow-y-auto" onClick={() => setShowCategoryModal(false)}>
+        <div className="flex min-h-full items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setShowCategoryModal(false)} />
+          <div className="relative bg-white rounded-xl shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <h3 className="text-lg font-semibold text-gray-900">Create Category</h3>
+              <button
+                onClick={() => { setShowCategoryModal(false); setNewCategoryName(''); }}
+                className="p-2 text-gray-400 hover:text-gray-600 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Category Name *</label>
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreateCategory()}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  disabled={creatingCategory}
+                  autoFocus
+                  placeholder="Enter category name"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => { setShowCategoryModal(false); setNewCategoryName(''); }}
+                  disabled={creatingCategory}
+                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateCategory}
+                  disabled={creatingCategory || !newCategoryName.trim()}
+                  className="px-4 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-primary-600 transition-colors disabled:opacity-50"
+                >
+                  {creatingCategory ? (
+                    <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                  ) : (
+                    'Create Category'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
   );
 }

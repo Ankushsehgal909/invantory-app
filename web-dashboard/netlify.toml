@@ -1,7 +1,10 @@
 [build]
   base = "web-dashboard"
-  command = "npm install --include=optional && npm --prefix ../shared run build && npm run build"
+  command = "rm -rf node_modules && npm install --include=optional --legacy-peer-deps && npm --prefix ../shared run build && npm run build"
   publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
 
 [[redirects]]
   from = "/*"

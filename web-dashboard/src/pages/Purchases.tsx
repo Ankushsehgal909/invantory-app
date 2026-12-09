@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiHelpers } from '../services/api';
 import { Purchase, Supplier } from '@shopstock/shared/types';
 import { formatCurrency, formatDate } from '@shopstock/shared/utils';
@@ -14,6 +13,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { FilterBar, FilterGroup, SearchInput, SelectFilter, DateRangeFilter } from '../components/ui/filter-group';
+import { PurchaseForm } from '../components/PurchaseForm';
+import { cn } from '../utils/cn';
 
 interface PurchasesResponse {
   purchases: Purchase[];
@@ -27,6 +28,24 @@ interface PurchasesResponse {
   };
 }
 
+const getStatusBadge = (status: string) => {
+  const badges: Record<string, string> = {
+    DRAFT: 'badge-gray',
+    FINALIZED: 'badge-primary',
+    CANCELLED: 'badge-danger',
+  };
+  return badges[status] || 'badge-gray';
+};
+
+const getPaymentStatusBadge = (status: string) => {
+  const badges: Record<string, string> = {
+    UNPAID: 'badge-danger',
+    PARTIALLY_PAID: 'badge-warning',
+    PAID: 'badge-success',
+  };
+  return badges[status] || 'badge-gray';
+};
+
 export function Purchases() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -38,6 +57,9 @@ export function Purchases() {
   const [endDate, setEndDate] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
   const [meta, setMeta] = useState<PurchasesResponse['meta'] | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
+  const [formLoading, setFormLoading] = useState(false);
 
   useEffect(() => {
     fetchSuppliers();
@@ -97,171 +119,191 @@ export function Purchases() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    const badges: Record<string, string> = {
-      DRAFT: 'bg-gray-100 text-gray-800',
-      FINALIZED: 'bg-blue-100 text-blue-800',
-      CANCELLED: 'bg-red-100 text-red-800',
-    };
-    return badges[status] || 'bg-gray-100 text-gray-800';
+  const handleCreate = () => {
+    setEditingPurchase(null);
+    setShowForm(true);
   };
 
-  const getPaymentStatusBadge = (status: string) => {
-    const badges: Record<string, string> = {
-      UNPAID: 'bg-red-100 text-red-800',
-      PARTIALLY_PAID: 'bg-yellow-100 text-yellow-800',
-      PAID: 'bg-green-100 text-green-800',
-    };
-    return badges[status] || 'bg-gray-100 text-gray-800';
+  const handleEdit = (purchase: Purchase) => {
+    setEditingPurchase(purchase);
+    setShowForm(true);
+  };
+
+  const handleSubmit = async (data: any) => {
+    setFormLoading(true);
+    try {
+      if (editingPurchase) {
+        await apiHelpers.updatePurchase(editingPurchase.id, data);
+        toast.success('Purchase updated successfully');
+      } else {
+        await apiHelpers.createPurchase(data);
+        toast.success('Purchase created successfully');
+      }
+      setShowForm(false);
+      fetchPurchases();
+    } catch (error: any) {
+      toast.error(error.response?.data?.error?.message || 'Failed to save purchase');
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const handleCloseForm = () => {
+    setShowForm(false);
+    setEditingPurchase(null);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in stagger-1">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Purchases</h1>
-          <p className="text-gray-500">Manage purchase orders and supplier invoices</p>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">Purchases</h1>
+          <p className="text-muted-foreground mt-1">Manage purchase orders and supplier invoices</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 w-full sm:w-auto">
           <button
             onClick={handleExport}
-            className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+            className="btn-glass flex items-center gap-2"
           >
-            <Download className="h-4 w-4" />
-            Export CSV
+            <Download className="w-4 h-4" />
+            <span>Export CSV</span>
           </button>
-          <Link
-            to="/purchases/create"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+          <button
+            onClick={handleCreate}
+            className="btn-primary flex items-center gap-2"
           >
-            <Plus className="h-4 w-4" />
-            New Purchase
-          </Link>
+            <Plus className="w-4 h-4" />
+            <span>New Purchase</span>
+          </button>
         </div>
       </div>
 
       {/* Filters */}
-      <FilterBar
-        hasActiveFilters={!!(search || supplierId || startDate || endDate || paymentStatus)}
-        onClearAll={() => {
-          setSearch('');
-          setSupplierId('');
-          setStartDate('');
-          setEndDate('');
-          setPaymentStatus('');
-        }}
-      >
-        <FilterGroup label="Search">
-          <SearchInput
-            placeholder="Search invoice #, supplier..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onClear={() => setSearch('')}
+      <div className="glass-card">
+        <FilterBar
+          hasActiveFilters={!!(search || supplierId || startDate || endDate || paymentStatus)}
+          onClearAll={() => {
+            setSearch('');
+            setSupplierId('');
+            setStartDate('');
+            setEndDate('');
+            setPaymentStatus('');
+          }}
+        >
+          <FilterGroup label="Search">
+            <SearchInput
+              placeholder="Search invoice #, supplier..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+            />
+          </FilterGroup>
+          <FilterGroup label="Supplier">
+            <SelectFilter
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              placeholder="All Suppliers"
+              options={suppliers.map(s => ({ value: s.id, label: s.name }))}
+            />
+          </FilterGroup>
+          <DateRangeFilter
+            startDate={startDate}
+            endDate={endDate}
+            onStartChange={setStartDate}
+            onEndChange={setEndDate}
+            onClear={() => { setStartDate(''); setEndDate(''); }}
           />
-        </FilterGroup>
-        <FilterGroup label="Supplier">
-          <SelectFilter
-            value={supplierId}
-            onChange={(e) => setSupplierId(e.target.value)}
-            placeholder="All Suppliers"
-            options={suppliers.map(s => ({ value: s.id, label: s.name }))}
-          />
-        </FilterGroup>
-        <DateRangeFilter
-          startDate={startDate}
-          endDate={endDate}
-          onStartChange={setStartDate}
-          onEndChange={setEndDate}
-          onClear={() => { setStartDate(''); setEndDate(''); }}
-        />
-        <FilterGroup label="Payment Status">
-          <SelectFilter
-            value={paymentStatus}
-            onChange={(e) => setPaymentStatus(e.target.value)}
-            placeholder="All Status"
-            options={[
-              { value: 'UNPAID', label: 'Unpaid' },
-              { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
-              { value: 'PAID', label: 'Paid' },
-            ]}
-          />
-        </FilterGroup>
-      </FilterBar>
+          <FilterGroup label="Payment Status">
+            <SelectFilter
+              value={paymentStatus}
+              onChange={(e) => setPaymentStatus(e.target.value)}
+              placeholder="All Status"
+              options={[
+                { value: 'UNPAID', label: 'Unpaid' },
+                { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
+                { value: 'PAID', label: 'Paid' },
+              ]}
+            />
+          </FilterGroup>
+        </FilterBar>
+      </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="glass-card overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
           </div>
         ) : purchases.length === 0 ? (
-          <div className="text-center py-12">
-            <Truck className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900">No purchases found</h3>
-            <p className="text-gray-500 mt-1">Get started by creating a new purchase order.</p>
-            <Link
-              to="/purchases/create"
-              className="mt-4 inline-flex items-center gap-2 text-primary-600 hover:text-primary-500"
+          <div className="text-center py-16">
+            <div className="p-4 rounded-full bg-primary/10 text-primary mx-auto mb-4 w-fit">
+              <Truck className="h-10 w-10" />
+            </div>
+            <h3 className="text-lg font-medium text-foreground mb-2">No purchases found</h3>
+            <p className="text-muted-foreground mb-4">Get started by creating a new purchase order.</p>
+            <button
+              onClick={handleCreate}
+              className="btn-primary"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="w-4 h-4 mr-2" />
               Create Purchase
-            </Link>
+            </button>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50">
+              <table className="table w-full">
+                <thead>
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Invoice #</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Items</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    <th className="px-5 py-4">Invoice #</th>
+                    <th className="px-5 py-4">Date</th>
+                    <th className="px-5 py-4">Supplier</th>
+                    <th className="px-5 py-4">Items</th>
+                    <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Payment</th>
+                    <th className="px-5 py-4 text-right">Total</th>
+                    <th className="px-5 py-4 text-right">Balance</th>
+                    <th className="px-5 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-white/10 dark:divide-slate-700/30">
                   {purchases.map(purchase => (
-                    <tr key={purchase.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <Link to={`/purchases/${purchase.id}`} className="font-mono text-sm font-medium text-primary-600 hover:underline">
+                    <tr key={purchase.id} className="transition-all duration-150 hover:bg-white/5 dark:hover:bg-slate-800/50">
+                      <td className="px-5 py-4">
+                        <a href={`/purchases/${purchase.id}`} className="font-mono text-sm font-medium text-primary hover:underline">
                           {purchase.invoiceNumber}
-                        </Link>
+                        </a>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-900">{formatDate(purchase.purchaseDate)}</td>
-                      <td className="px-6 py-4">
+                      <td className="px-5 py-4 text-sm text-foreground">{formatDate(purchase.purchaseDate)}</td>
+                      <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-                          <Truck className="h-4 w-4 text-gray-400" />
-                          <span className="text-sm text-gray-900">{purchase.supplier?.name || '—'}</span>
+                          <Truck className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm text-foreground">{purchase.supplier?.name || '—'}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-900">{purchase._count?.items || 0}</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusBadge(purchase.status)}`}>
+                      <td className="px-5 py-4 text-sm text-foreground">{purchase._count?.items || 0}</td>
+                      <td className="px-5 py-4">
+                        <span className={cn('badge', getStatusBadge(purchase.status))}>
                           {purchase.status}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentStatusBadge(purchase.paymentStatus)}`}>
+                      <td className="px-5 py-4">
+                        <span className={cn('badge', getPaymentStatusBadge(purchase.paymentStatus))}>
                           {purchase.paymentStatus.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm font-medium text-gray-900">{formatCurrency(purchase.grandTotal)}</td>
-                      <td className="px-6 py-4 text-right text-sm font-medium text-gray-900">{formatCurrency(purchase.balanceDue)}</td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-5 py-4 text-right text-sm font-medium text-foreground">{formatCurrency(purchase.grandTotal)}</td>
+                      <td className="px-5 py-4 text-right text-sm font-medium text-foreground">{formatCurrency(purchase.balanceDue)}</td>
+                      <td className="px-5 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <Link
-                            to={`/purchases/${purchase.id}`}
-                            className="p-2 text-gray-400 hover:text-primary-600 rounded-lg hover:bg-gray-100"
-                            title="View"
+                          <button
+                            onClick={() => handleEdit(purchase)}
+                            className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-xl transition-colors"
+                            title="Edit"
                           >
                             <Eye className="h-4 w-4" />
-                          </Link>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -272,22 +314,22 @@ export function Purchases() {
 
             {/* Pagination */}
             {meta && meta.totalPages > 1 && (
-              <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between">
-                <div className="text-sm text-gray-500">
+              <div className="px-5 py-4 border-t border-white/10 dark:border-slate-700/30 flex items-center justify-between">
+                <div className="text-sm text-muted-foreground">
                   Showing page {meta.page} of {meta.totalPages} ({meta.total} total)
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={!meta.hasPrev}
-                    className="p-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                    className="btn-glass px-3 py-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))}
                     disabled={!meta.hasNext}
-                    className="p-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                    className="btn-glass px-3 py-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -297,6 +339,17 @@ export function Purchases() {
           </>
         )}
       </div>
+
+      {/* Purchase Form Modal */}
+      {showForm && (
+        <PurchaseForm
+          purchase={editingPurchase}
+          suppliers={suppliers}
+          onClose={handleCloseForm}
+          onSubmit={handleSubmit}
+          isLoading={formLoading}
+        />
+      )}
     </div>
   );
 }

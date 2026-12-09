@@ -3,33 +3,35 @@ import { cn } from "../../utils/cn";
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
+  variant?: "default" | "destructive" | "outline" | "secondary" | "ghost" | "link" | "glass" | "glass-primary";
   size?: "default" | "sm" | "lg" | "icon";
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "default", size = "default", ...props }, ref) => {
     const variantStyles = {
-      default: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm shadow-primary/20",
-      destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm shadow-destructive/20",
-      outline: "border border-border bg-background hover:bg-accent hover:text-accent-foreground text-foreground shadow-sm",
-      secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-border/40",
-      ghost: "hover:bg-accent hover:text-accent-foreground text-muted-foreground",
+      default: "btn-primary",
+      destructive: "btn-danger",
+      outline: "btn-outline",
+      secondary: "btn-secondary",
+      ghost: "btn-ghost",
       link: "text-primary underline-offset-4 hover:underline p-0 h-auto",
+      glass: "btn-glass",
+      "glass-primary": "btn-glass-primary",
     };
 
     const sizeStyles = {
-      default: "h-9 px-4 py-2 text-sm",
-      sm: "h-8 rounded-md px-3 text-xs",
-      lg: "h-11 rounded-lg px-8 text-base",
-      icon: "h-9 w-9 p-0",
+      default: "px-4 py-2.5 text-sm",
+      sm: "px-3 py-1.5 text-xs",
+      lg: "px-6 py-3 text-base",
+      icon: "p-2.5",
     };
 
     return (
       <button
         ref={ref}
         className={cn(
-          "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+          "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] rounded-xl",
           variantStyles[variant],
           sizeStyles[size],
           className
